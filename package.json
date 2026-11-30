@@ -1,0 +1,13 @@
+{
+  "name": "photo-wall-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightroom-style high-resolution exact-aspect-ratio photo wall collage studio (up to 100MP export).",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/layoutEngine.test.mjs",
+    "build:mac": "bash macos/build_app.sh"
+  }
+}
