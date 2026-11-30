@@ -12,6 +12,14 @@ function isNativeApp() {
   return Boolean(window.__PHOTOWALL_NATIVE__ && window.webkit?.messageHandlers?.nativeApp);
 }
 
+function isTauriApp() {
+  return Boolean(window.__TAURI__?.core?.invoke);
+}
+
+function isDesktopApp() {
+  return isNativeApp() || isTauriApp();
+}
+
 function postNative(payload) {
   if (!isNativeApp()) return;
   window.webkit.messageHandlers.nativeApp.postMessage(payload);
@@ -896,7 +904,7 @@ async function startExport() {
   dom.revealFinderBtn.classList.add('hidden');
   dom.cancelExportBtn.classList.remove('hidden');
   dom.dismissProgressBtn.classList.add('hidden');
-  dom.progressStageText.textContent = isNativeApp() ? '请选择保存位置...' : '正在准备导出...';
+  dom.progressStageText.textContent = isDesktopApp() ? '请选择保存位置...' : '正在准备导出...';
   dom.progressPctText.textContent = '0%';
   dom.progressBarFill.style.width = '0%';
   dom.progressDetailText.textContent = `${dims.width.toLocaleString()} × ${dims.height.toLocaleString()} px`;
@@ -922,7 +930,7 @@ async function startExport() {
         } else if (stage === 'encode') {
           dom.progressStageText.textContent = '编码输出图像';
         } else if (stage === 'done') {
-          dom.progressStageText.textContent = isNativeApp() ? '导出完成，已保存到本地' : '导出完成，已开始下载';
+          dom.progressStageText.textContent = isDesktopApp() ? '导出完成，已保存到本地' : '导出完成，已开始下载';
         }
 
         const sec = (elapsedMs / 1000).toFixed(1);
@@ -1223,8 +1231,11 @@ function bindEvents() {
     dom.exportProgressCard.classList.add('hidden');
   });
   dom.revealFinderBtn.addEventListener('click', () => {
-    if (state.lastExportFilePath) {
+    if (!state.lastExportFilePath) return;
+    if (isNativeApp()) {
       postNative({ action: 'revealInFinder', filePath: state.lastExportFilePath });
+    } else if (isTauriApp()) {
+      window.__TAURI__.core.invoke('reveal_in_explorer', { path: state.lastExportFilePath });
     }
   });
 
@@ -1263,6 +1274,9 @@ function init() {
       webpBtn.dataset.format = 'heic';
       webpBtn.textContent = 'HEIC';
     }
+  }
+  if (isTauriApp()) {
+    dom.revealFinderBtn.textContent = '在文件夹中显示';
   }
   [dom.borderSlider, dom.gapSlider, dom.radiusSlider, dom.resSlider, dom.qualitySlider].forEach(
     updateSliderFill

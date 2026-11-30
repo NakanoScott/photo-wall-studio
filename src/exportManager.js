@@ -51,6 +51,19 @@ function isNativeApp() {
   );
 }
 
+function isTauriApp() {
+  return Boolean(window.__TAURI__?.core?.invoke);
+}
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
 export class ExportController {
   constructor() {
     this.activeWorker = null;
@@ -217,7 +230,20 @@ export class ExportController {
       };
     }
 
-    // Route 2: Browser Web Worker + OffscreenCanvas Pipeline
+    // Route 2: Windows/Desktop Tauri v2 (WebView2 Chromium 100MP Worker + Native Save Dialog)
+    //          or Standard Web Browser (Web Worker + OffscreenCanvas Download)
+    let tauriSavePath = null;
+    if (isTauriApp()) {
+      tauriSavePath = await window.__TAURI__.core.invoke('pick_save_path', {
+        suggestedName: filename,
+        ext: fmt.ext,
+        filterLabel: `${fmt.label} 图像`,
+      });
+      if (!tauriSavePath) {
+        throw new Error('CANCELLED');
+      }
+    }
+
     const items = solved.rects.map((rect) => {
       const photo = photos[rect.index];
       return {
@@ -267,6 +293,20 @@ export class ExportController {
       throw new Error('CANCELLED');
     }
 
+    if (isTauriApp() && tauriSavePath) {
+      emit({
+        stage: 'encode',
+        percent: 97,
+        message: '正在写入本地磁盘文件...',
+      });
+      const rawBytes = new Uint8Array(await blob.arrayBuffer());
+      await window.__TAURI__.core.invoke('write_export_file', rawBytes, {
+        headers: { 'x-export-path-b64': utf8ToBase64(tauriSavePath) },
+      });
+    } else {
+      triggerBlobDownload(blob, filename);
+    }
+
     const elapsedMs = performance.now() - startTime;
     emit({
       stage: 'done',
@@ -274,12 +314,10 @@ export class ExportController {
       message: `导出完成 · ${formatFileSize(blob.size)} · 用时 ${(elapsedMs / 1000).toFixed(1)}s`,
     });
 
-    triggerBlobDownload(blob, filename);
-
     return {
       blob,
       filename,
-      filePath: null,
+      filePath: tauriSavePath,
       width,
       height,
       elapsedMs,

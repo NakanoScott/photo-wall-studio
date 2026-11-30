@@ -15,13 +15,22 @@
 - **最高 1 亿像素（100 MP）导出**：
   - 原生 macOS 64 位 CoreGraphics + ImageIO 硬件渲染管线，支持滑块缩限与手动输入（如 `45mp`、`24mp`、`100mp`、`1亿`），支持 **JPEG / HEIC / PNG 无损** 格式、质量调节与实时导出进度条。
 
-## macOS 安装与首次打开说明
-1. 前往本仓库右侧的 **[Releases](../../releases)** 下载最新的 `PhotoWall-Studio-v1.1.0-macOS-Universal.dmg`（兼容 Apple Silicon M 系列与 Intel Mac，要求 macOS 13.0 及以上）。
-2. 双击打开 `.dmg`，将 **`PhotoWall Studio.app`** 拖入右侧的 **`Applications`** 文件夹。
-3. **首次打开提示处理**：由于本应用为个人免费工具、未使用 Apple 付费开发者证书公证，首次打开时 macOS 可能会提示“无法验证开发者”或“已损坏”。在「终端」中运行以下一行命令移除下载隔离标记后，即可永久正常双击打开：
+## 安装与首次打开说明
+
+前往本仓库的 **[Releases](../../releases)** 下载对应系统版本：
+
+### macOS（Apple Silicon M 系列 + Intel Universal，macOS 13.0+）
+1. 下载 `PhotoWall-Studio-v1.1.0-macOS-Universal.dmg` 并双击打开，将 **`PhotoWall Studio.app`** 拖入右侧 **`Applications`** 文件夹。
+2. **首次打开提示处理**：由于未购买 Apple 付费开发者证书公证，首次打开如提示“无法验证开发者”或“已损坏”，在「终端」执行一次以下命令移除下载隔离标记后即可永久正常打开：
    ```bash
    xattr -cr "/Applications/PhotoWall Studio.app"
    ```
+
+### Windows（Windows 10 / 11 x64，基于 Tauri v2 + WebView2）
+1. 在 Releases 中任选其一：
+   - **`PhotoWall-Studio-v1.1.0-Windows-x64-Portable.exe`**：单文件绿色便携版，双击即用、无需安装；
+   - **`PhotoWall-Studio-v1.1.0-Windows-x64-Setup.exe`**：标准安装程序（创建开始菜单与桌面快捷方式）。
+2. **首次运行提示处理**：如果 Windows SmartScreen 弹出“Windows 已保护你的电脑”，点击 **「更多信息」→「仍要运行」** 即可。
 
 ## 本地开发与自行打包
 ```bash

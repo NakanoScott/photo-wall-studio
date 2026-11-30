@@ -1,0 +1,100 @@
+name: Build Windows Release (Tauri v2)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Target GitHub Release tag to attach Windows binaries to'
+        required: false
+        default: 'v1.1.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Run layout engine unit tests
+        run: npm test
+
+      - name: Build Tauri v2 Windows app & NSIS installer
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Stage release artifacts
+        id: stage
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "tag") {
+            "${{ github.ref_name }}"
+          } elseif ("${{ inputs.release_tag }}") {
+            "${{ inputs.release_tag }}"
+          } else {
+            "v1.1.0"
+          }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+          New-Item -ItemType Directory -Force -Path "release-win" | Out-Null
+
+          # 1. Portable single-file executable (zero installation!)
+          $portableSrc = "src-tauri\target\release\photo-wall-studio.exe"
+          if (-not (Test-Path $portableSrc)) {
+            throw "Expected portable exe not found at $portableSrc"
+          }
+          $portableDst = "release-win\PhotoWall-Studio-$tag-Windows-x64-Portable.exe"
+          Copy-Item $portableSrc $portableDst
+
+          # 2. NSIS Windows setup installer
+          $nsisFile = Get-ChildItem "src-tauri\target\release\bundle\nsis\*-setup.exe" | Select-Object -First 1
+          if (-not $nsisFile) {
+            throw "Expected NSIS setup exe not found"
+          }
+          $nsisDst = "release-win\PhotoWall-Studio-$tag-Windows-x64-Setup.exe"
+          Copy-Item $nsisFile.FullName $nsisDst
+
+          Get-ChildItem "release-win" | Format-Table Name, Length
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoWall-Studio-Windows-${{ steps.stage.outputs.tag }}
+          path: release-win/*.exe
+
+      - name: Attach Windows binaries to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.stage.outputs.tag }}"
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag `
+              "release-win\PhotoWall-Studio-$tag-Windows-x64-Portable.exe" `
+              "release-win\PhotoWall-Studio-$tag-Windows-x64-Setup.exe" `
+              --clobber
+          } else {
+            gh release create $tag `
+              "release-win\PhotoWall-Studio-$tag-Windows-x64-Portable.exe" `
+              "release-win\PhotoWall-Studio-$tag-Windows-x64-Setup.exe" `
+              --title "PhotoWall Studio $tag" `
+              --notes "PhotoWall Studio $tag (Windows x64 Portable + Setup)"
+          }
