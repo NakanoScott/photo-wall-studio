@@ -44,10 +44,12 @@ static CGImageRef renderIconAtSize(int size) {
   CGFloat cornerR = 185.4;
 
   // Tight, Apple-HIG-matched outer drop shadow so its Gaussian tail fades completely
-  // to alpha=0 well inside the 100px margin (zero clipping at canvas edges!)
+  // to alpha=0 well inside the 100px margin (zero clipping at canvas edges!).
+  // NOTE: CGContextSetShadowWithColor offset & blur are in device/default space
+  // and are NOT scaled by CGContextScaleCTM, so we must multiply both by `s`.
   CGContextSaveGState(ctx);
   CGColorRef outerShadow = CGColorCreate(cs, (const CGFloat[]){0.0, 0.0, 0.0, 0.24});
-  CGContextSetShadowWithColor(ctx, CGSizeMake(0, -10), 18, outerShadow);
+  CGContextSetShadowWithColor(ctx, CGSizeMake(0, -10.0 * s), 18.0 * s, outerShadow);
   addRoundedRect(ctx, squircle, cornerR);
   CGContextSetRGBFillColor(ctx, 0.11, 0.13, 0.17, 1.0);
   CGContextFillPath(ctx);
@@ -75,7 +77,7 @@ static CGImageRef renderIconAtSize(int size) {
   CGRect matRect = CGRectMake(188, 224, 648, 576);
   CGContextSaveGState(ctx);
   CGColorRef matShadow = CGColorCreate(cs, (const CGFloat[]){0.0, 0.0, 0.0, 0.42});
-  CGContextSetShadowWithColor(ctx, CGSizeMake(0, -12), 22, matShadow);
+  CGContextSetShadowWithColor(ctx, CGSizeMake(0, -12.0 * s), 22.0 * s, matShadow);
   addRoundedRect(ctx, matRect, 26);
   CGContextSetRGBFillColor(ctx, 0.955, 0.955, 0.948, 1.0);
   CGContextFillPath(ctx);
